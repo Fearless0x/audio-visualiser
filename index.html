@@ -95,7 +95,7 @@
                 const fftSize = analyzer.fftSize;
                 analyzer.smoothingTimeConstant = 0.5; // the size of the fft
                 data = new Uint8Array(analyzer.frequencyBinCount); // array of frequencies!
-                const circleCount = 128;
+                const circleCount = 256;
                 circles = Array.from({ length: circleCount }, (_, i) => ({
                     frequencyIndex: Math.floor(i * data.length / circleCount),
                     x: Math.random() * viewWidth,
@@ -128,8 +128,8 @@
 
             ctx.clearRect(0, 0, viewWidth, viewHeight);
             for (const circle of circles) {
-                circle.radius += (circle.targetRadius - circle.radius) * 0.3;
-                circle.opacity += (circle.targetOpacity - circle.opacity) * 0.3;
+                circle.radius += (circle.targetRadius - circle.radius) * 0.25;
+                circle.opacity += (circle.targetOpacity - circle.opacity) * 0.25;
                 if (circle.opacity < 0.01 || circle.radius < 0.5) continue;
 
                 const hue = (circle.frequencyIndex / data.length) * 360;
