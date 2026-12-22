@@ -44,7 +44,13 @@
                 data = new Uint8Array(analyzer.frequencyBinCount); // array of frequencies!
                 const circleCount = 128;
                 circles = Array.from({ length: circleCount }, (_, i) => ({
-                    frequencyIndex: Math.floor(i * data.length / circleCount)
+                    frequencyIndex: Math.floor(i * data.length / circleCount),
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    radius: 0,
+                    targetRadius: 0,
+                    opacity: 0,
+                    targetOpacity: 0
                 }));
 
                 requestAnimationFrame(draw);
@@ -53,33 +59,34 @@
         audioCtx.resume();
         };
 
-        const frameInterval = 1000 / 10;
-        let lastFrameTime = 0;
+        const frameInterval = 1000 / 100;
+        let lastUpdateTime = 0;
 
         function draw(timestamp) { // define a function called 'draw'
-            if (timestamp - lastFrameTime < frameInterval) {
-                requestAnimationFrame(draw);
-                return;
+            if (timestamp - lastUpdateTime >= frameInterval) {
+                analyzer.getByteFrequencyData(data);
+                for (const circle of circles) {
+                    const value = data[circle.frequencyIndex];
+                    circle.targetRadius = (value / 255) * Math.min(canvas.width, canvas.height) * 0.25;
+                    circle.targetOpacity = value === 0 ? 0 : 1;
+                }
+                lastUpdateTime = timestamp;
             }
-            lastFrameTime = timestamp;
 
-            analyzer.getByteFrequencyData(data);
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            const maxRadius = Math.min(canvas.width, canvas.height) * 0.12;
             for (const circle of circles) {
-                const value = data[circle.frequencyIndex];
-                if (value === 0) continue;
+                circle.radius += (circle.targetRadius - circle.radius) * 0.12;
+                circle.opacity += (circle.targetOpacity - circle.opacity) * 0.12;
+                if (circle.opacity < 0.01 || circle.radius < 0.5) continue;
 
-                const radius = (value / 255) * maxRadius;
                 const hue = (circle.frequencyIndex / data.length) * 360;
-                const x = Math.random() * canvas.width;
-                const y = Math.random() * canvas.height;
                 ctx.beginPath();
-                ctx.arc(x, y, radius, 0, Math.PI * 2);
+                ctx.arc(circle.x, circle.y, circle.radius, 0, Math.PI * 2);
                 ctx.fillStyle = `hsl(${hue}, 80%, 60%)`;
+                ctx.globalAlpha = circle.opacity;
                 ctx.fill();
             }
+            ctx.globalAlpha = 1;
 
             requestAnimationFrame(draw);
         }
