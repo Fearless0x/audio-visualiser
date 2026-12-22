@@ -3,11 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <title>Audio Visualizer</title>
+    <style>
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .controls {
+            position: fixed;
+            top: 1rem;
+            left: 1rem;
+            z-index: 1;
+        }
+    </style>
 </head>
 <body>
-    <input type="file" id="file" accept="audio/*">
-    <audio id="audio" controls></audio>
-    <canvas id="canvas" width="800" height="300"></canvas>
+    <div class="controls">
+        <input type="file" id="file" accept="audio/*">
+        <audio id="audio" controls></audio>
+    </div>
+    <canvas id="canvas"></canvas>
 
     <script>
         // javascript goes here later!
@@ -26,6 +52,33 @@
         let analyzer; // the audio analyzer!
         let data; // frequency data
         let circles; // random positions for the frequency circles
+        let viewWidth = 0;
+        let viewHeight = 0;
+
+        function resizeCanvas() {
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            const scaleX = viewWidth ? width / viewWidth : 1;
+            const scaleY = viewHeight ? height / viewHeight : 1;
+            const pixelRatio = window.devicePixelRatio || 1;
+
+            canvas.width = Math.round(width * pixelRatio);
+            canvas.height = Math.round(height * pixelRatio);
+            ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+            if (circles) {
+                for (const circle of circles) {
+                    circle.x *= scaleX;
+                    circle.y *= scaleY;
+                }
+            }
+
+            viewWidth = width;
+            viewHeight = height;
+        }
+
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
 
         audio.onplay = () => { // upon playing the song
             if (!audioCtx) { // make sure everything is only initialized once
@@ -45,8 +98,8 @@
                 const circleCount = 128;
                 circles = Array.from({ length: circleCount }, (_, i) => ({
                     frequencyIndex: Math.floor(i * data.length / circleCount),
-                    x: Math.random() * canvas.width,
-                    y: Math.random() * canvas.height,
+                    x: Math.random() * viewWidth,
+                    y: Math.random() * viewHeight,
                     radius: 0,
                     targetRadius: 0,
                     opacity: 0,
@@ -67,16 +120,16 @@
                 analyzer.getByteFrequencyData(data);
                 for (const circle of circles) {
                     const value = data[circle.frequencyIndex];
-                    circle.targetRadius = (value / 255) * Math.min(canvas.width, canvas.height) * 0.25;
+                    circle.targetRadius = (value / 255) * Math.min(viewWidth, viewHeight) * 0.25;
                     circle.targetOpacity = value === 0 ? 0 : 1;
                 }
                 lastUpdateTime = timestamp;
             }
 
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.clearRect(0, 0, viewWidth, viewHeight);
             for (const circle of circles) {
-                circle.radius += (circle.targetRadius - circle.radius) * 0.12;
-                circle.opacity += (circle.targetOpacity - circle.opacity) * 0.12;
+                circle.radius += (circle.targetRadius - circle.radius) * 0.3;
+                circle.opacity += (circle.targetOpacity - circle.opacity) * 0.3;
                 if (circle.opacity < 0.01 || circle.radius < 0.5) continue;
 
                 const hue = (circle.frequencyIndex / data.length) * 360;
