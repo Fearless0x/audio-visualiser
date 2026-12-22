@@ -25,6 +25,7 @@
         let audioCtx; // lets us interact with the browser's audio
         let analyzer; // the audio analyzer!
         let data; // frequency data
+        let circles; // random positions for the frequency circles
 
         audio.onplay = () => { // upon playing the song
             if (!audioCtx) { // make sure everything is only initialized once
@@ -36,35 +37,52 @@
                 source.connect(analyzer); // connect analyzer to the audio 
                 analyzer.connect(audioCtx.destination); // send to your speakers
 
-                analyzer.fftSize = 128; // scary fast fourier transform, the math that lets this happen
+                analyzer.fftSize = 1024; // scary fast fourier transform, the math that lets this happen
 
+                const fftSize = analyzer.fftSize;
+                analyzer.smoothingTimeConstant = 0.5; // the size of the fft
                 data = new Uint8Array(analyzer.frequencyBinCount); // array of frequencies!
+                const circleCount = 128;
+                circles = Array.from({ length: circleCount }, (_, i) => ({
+                    frequencyIndex: Math.floor(i * data.length / circleCount)
+                }));
 
-                draw(); // call the draw function to start the visualizer
+                requestAnimationFrame(draw);
             }
 
         audioCtx.resume();
         };
 
-        function draw() { // define a function called 'draw'
-            analyzer.getByteFrequencyData(data);
+        const frameInterval = 1000 / 10;
+        let lastFrameTime = 0;
 
-            ctx.clearRect(0, 0, canvas.width, canvas.height); // clear any other rectangles
-
-            const barWidth = canvas.width / data.length; // define a bar width
-
-            for (let i = 0; i < data.length; i++) { // loop through all frequencies in our data
-                const height = data[i];
-
-                ctx.fillRect(
-                    i * barWidth,
-                    canvas.height - height,
-                    barWidth - 1,
-                    height
-                ); // create one bar!
+        function draw(timestamp) { // define a function called 'draw'
+            if (timestamp - lastFrameTime < frameInterval) {
+                requestAnimationFrame(draw);
+                return;
             }
+            lastFrameTime = timestamp;
+
+            analyzer.getByteFrequencyData(data);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const maxRadius = Math.min(canvas.width, canvas.height) * 0.12;
+            for (const circle of circles) {
+                const value = data[circle.frequencyIndex];
+                if (value === 0) continue;
+
+                const radius = (value / 255) * maxRadius;
+                const hue = (circle.frequencyIndex / data.length) * 360;
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                ctx.beginPath();
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+                ctx.fillStyle = `hsl(${hue}, 80%, 60%)`;
+                ctx.fill();
+            }
+
+            requestAnimationFrame(draw);
         }
-        requestAnimationFrame(draw);
 
     </script>
 </body>
